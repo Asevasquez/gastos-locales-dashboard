@@ -31,3 +31,9 @@ export async function obtenerCatalogoCompleto() {
   const { data } = await api.get('/catalogo/completo');
   return data;
 }
+
+// El plan contable: [{ categoria, cuentas: [...] }]. Es lo que se elige al ingresar un gasto (la categoría y, de ella, la cuenta).
+export async function obtenerPlanContable() {
+  const { data } = await api.get('/catalogo/plan-contable');
+  return data;
+}

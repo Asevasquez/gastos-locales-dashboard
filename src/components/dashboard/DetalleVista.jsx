@@ -13,10 +13,10 @@ import { listarGastos, eliminarGasto } from '../../services/gastos';
 import { reabrirBoletas } from '../../services/revision';
 import { describirError } from '../../utils/errores';
 import { COLOR, COLOR_MEDIO_PAGO, ETIQUETA_MEDIO_PAGO, Cargando, ChipEstado, Tarjeta, clp, humanizar } from './comunes';
-import { formatearFechaGasto } from '../../utils/fechas';
+import { formatearFechaGasto, formatearFechaHora } from '../../utils/fechas';
 import { fotosDe } from '../../utils/fotos';
 import { puedeEliminarGasto } from '../../utils/permisos';
-import { FILTROS_ESTADO, claveBoleta, coincideEstado, estadoDe, puedeCorregirBoleta, puedeReabrir } from '../../utils/revision';
+import { FILTROS_ESTADO, claveBoleta, coincideEstado, estadoDe, fechaModificacion, fueModificado, motivoRechazoAnterior, puedeCorregirBoleta, puedeReabrir } from '../../utils/revision';
 import { SIN_REPETIDOS, claveRepetido, detectarRepetidos } from '../../utils/duplicados';
 
 const MOTIVO_MIN = 3;
@@ -207,9 +207,15 @@ export function DetalleTabla({
                   {estadoDe(g) !== 'PENDIENTE' && g.revisadoPor?.nombre && (
                     <Typography sx={{ fontSize: 11, color: COLOR.muted }}>por {g.revisadoPor.nombre}</Typography>
                   )}
-                  {estadoDe(g) === 'PENDIENTE' && g.rechazoAnterior?.motivo && (
-                    <Tooltip title={`Se rechazó por: ${g.rechazoAnterior.motivo}`}>
+                  {/* el rastro de una modificación se conserva aunque después se apruebe */}
+                  {estadoDe(g) !== 'RECHAZADO' && motivoRechazoAnterior(g) && (
+                    <Tooltip title={`Se rechazó por: ${motivoRechazoAnterior(g)}`}>
                       <Typography sx={{ fontSize: 11, color: COLOR.ambar }}>Corregida tras un rechazo</Typography>
+                    </Tooltip>
+                  )}
+                  {estadoDe(g) !== 'RECHAZADO' && !motivoRechazoAnterior(g) && fueModificado(g) && (
+                    <Tooltip title={`Se modificó el ${formatearFechaHora(fechaModificacion(g))}`}>
+                      <Typography sx={{ fontSize: 11, color: COLOR.ambar }}>Modificada</Typography>
                     </Tooltip>
                   )}
                 </TableCell>

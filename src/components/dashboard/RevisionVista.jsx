@@ -151,6 +151,11 @@ function TarjetaBoleta({ boleta, modo, usuario, seleccionada, onSeleccionar, onV
           {boleta.vecesRechazado > 1 ? ` Ya se rechazó ${boleta.vecesRechazado} veces.` : ''}
         </Alert>
       )}
+      {modo === 'revision' && !(rechazo && rechazo.motivo) && boleta.reenviadoEn && (
+        <Alert severity="info" sx={{ mb: 1.5 }}>
+          Esta boleta se modificó después de subirla ({formatearFechaHora(boleta.reenviadoEn)}).
+        </Alert>
+      )}
 
       <ProductosDeBoleta lineas={boleta.lineas} />
 

@@ -22,7 +22,7 @@ export default function DialogExportar({ abierto, descripcion, exportando = fals
           ))}
         </Box>
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-          El archivo trae la columna ESTADO, y para los rechazados, el motivo, quién revisó y cuándo.
+          El archivo trae la columna ESTADO, el motivo de los rechazos, quién revisó y cuándo, y si el gasto se modificó después de subirlo.
         </Typography>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>

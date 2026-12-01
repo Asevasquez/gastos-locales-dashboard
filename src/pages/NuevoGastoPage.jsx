@@ -11,7 +11,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import CloseIcon from '@mui/icons-material/Close';
 import EditIcon from '@mui/icons-material/Edit';
 import { listarLocales } from '../services/locales';
-import { obtenerCatalogoCompleto } from '../services/catalogo';
+import { obtenerPlanContable } from '../services/catalogo';
 import { crearDocumentoConFotos } from '../services/gastos';
 import { corregirBoleta, obtenerBoleta } from '../services/revision';
 import { useAuth } from '../context/AuthContext';
@@ -20,7 +20,7 @@ import { formatearMiles, soloDigitos } from '../utils/montos';
 import { describirError } from '../utils/errores';
 import { MAX_FOTO_ENVIO_MB, MAX_FOTOS, claveFoto, prepararFoto, validarFoto } from '../utils/fotos';
 import {
-  FOLIO_MAX, UNIDADES, armarPayloadCorreccion, armarPayloadDocumento, claveNueva, crearLinea, editorVacio, mensajeConfirmacion,
+  FOLIO_MAX, ITEM_MAX, UNIDADES, armarPayloadCorreccion, categoriasDe, cuentasDe, armarPayloadDocumento, claveNueva, crearLinea, editorVacio, mensajeConfirmacion,
   textoProductos, totalDocumento, validarDocumento, validarLinea
 } from '../utils/documento';
 import { COLOR, ETIQUETA_MEDIO_PAGO, clp, humanizar } from '../components/dashboard/comunes';
@@ -29,7 +29,7 @@ import { COLOR, ETIQUETA_MEDIO_PAGO, clp, humanizar } from '../components/dashbo
 const firmaDe = (folio, fecha, medioPago, fotos, lineas) =>
   JSON.stringify([
     String(folio).trim(), fecha, medioPago, fotos.map((f) => f.clave),
-    lineas.map((l) => [l.gastoId || l.id, l.productoCatalogoId, l.cantidad, l.unidad, l.monto, l.motivo])
+    lineas.map((l) => [l.gastoId || l.id, l.categoria, l.cuentaContable, l.productoNombre, l.cantidad, l.unidad, l.monto, l.motivo])
   ]);
 
 // Ingreso de gastos desde la web (administradores): una boleta o factura con uno o más productos, igual que en la app.
@@ -54,12 +54,14 @@ export default function NuevoGastoPage() {
   const [preparandoFoto, setPreparandoFoto] = useState(false);
 
   // catálogo y productos
-  const [catalogo, setCatalogo] = useState([]);
-  const [estadoCatalogo, setEstadoCatalogo] = useState('cargando'); // 'cargando' | 'ok' | 'error'
-  const [errorCatalogo, setErrorCatalogo] = useState('');
+  // Cada producto se clasifica eligiendo la categoría y, de ella, la cuenta contable (del plan contable); el ítem se ESCRIBE.
+  const [plan, setPlan] = useState([]);
+  const [estadoPlan, setEstadoPlan] = useState('cargando'); // 'cargando' | 'ok' | 'error'
+  const [errorPlan, setErrorPlan] = useState('');
   const [lineas, setLineas] = useState([]);
-  const [producto, setProducto] = useState(null);
-  const [inputProducto, setInputProducto] = useState('');
+  const [categoria, setCategoria] = useState('');
+  const [cuentaContable, setCuentaContable] = useState('');
+  const [item, setItem] = useState('');
   const [cantidad, setCantidad] = useState('');
   const [unidad, setUnidad] = useState('UN');
   const [monto, setMonto] = useState('');
@@ -114,7 +116,7 @@ export default function NuevoGastoPage() {
         if (cancelado) return;
         const existentes = (b.fotosBoletaUrls || []).map((url) => ({ id: claveNueva(), clave: url, archivo: null, url, previa: url }));
         const lineasCargadas = b.lineas.map((l) => ({
-          id: `g-${l._id}`, gastoId: String(l._id), productoCatalogoId: l.productoCatalogoId, productoNombre: l.productoNombre,
+          id: `g-${l._id}`, gastoId: String(l._id), productoNombre: l.productoNombre,
           categoria: l.categoria, cuentaContable: l.cuentaContable, cantidad: l.cantidad, unidad: l.unidadMedida, monto: l.monto, motivo: l.motivo
         }));
         urlsFotosRef.current = Object.fromEntries(existentes.map((f) => [f.id, f.url]));
@@ -132,19 +134,25 @@ export default function NuevoGastoPage() {
     return () => { cancelado = true; };
   }, [editando, idCorregir]);
 
-  const cargarCatalogo = useCallback(async () => {
-    setEstadoCatalogo('cargando');
-    setErrorCatalogo('');
+  const cargarPlan = useCallback(async () => {
+    setEstadoPlan('cargando');
+    setErrorPlan('');
     try {
-      setCatalogo(await obtenerCatalogoCompleto());
-      setEstadoCatalogo('ok');
+      setPlan(await obtenerPlanContable());
+      setEstadoPlan('ok');
     } catch (err) {
-      setErrorCatalogo(describirError(err));
-      setEstadoCatalogo('error');
+      setErrorPlan(describirError(err));
+      setEstadoPlan('error');
     }
   }, []);
 
-  useEffect(() => { cargarCatalogo(); }, [cargarCatalogo]);
+  useEffect(() => { cargarPlan(); }, [cargarPlan]);
+
+  // Al elegir una categoría, la cuenta contable debe ser de esa categoría: si la que había no lo es, se borra.
+  function elegirCategoria(valor) {
+    setCategoria(valor);
+    if (cuentaContable && !cuentasDe(plan, valor).includes(cuentaContable)) setCuentaContable('');
+  }
 
   // Las vistas previas ocupan memoria del navegador: se liberan al salir de la pantalla.
   useEffect(() => { fotosRef.current = fotos; }, [fotos]);
@@ -154,8 +162,8 @@ export default function NuevoGastoPage() {
   // Al corregir, solo cuenta lo que se cambió respecto de la boleta original.
   const firmaActual = firmaDe(folio, fecha, medioPago, fotos, lineas);
   const hayCambios = editando
-    ? !corregida && ((firmaInicialRef.current !== null && firmaActual !== firmaInicialRef.current) || !!producto || !!cantidad || !!monto)
-    : lineas.length > 0 || !!folio || fotos.length > 0 || !!producto || !!cantidad || !!monto;
+    ? !corregida && ((firmaInicialRef.current !== null && firmaActual !== firmaInicialRef.current) || !!categoria || !!item || !!cantidad || !!monto)
+    : lineas.length > 0 || !!folio || fotos.length > 0 || !!categoria || !!item || !!cantidad || !!monto;
   useEffect(() => {
     if (!hayCambios) return undefined;
     const avisar = (e) => { e.preventDefault(); e.returnValue = ''; };
@@ -208,8 +216,9 @@ export default function NuevoGastoPage() {
 
   function limpiarEditor(motivoSiguiente = '') {
     setEditandoId(null);
-    setProducto(null);
-    setInputProducto('');
+    setCategoria('');
+    setCuentaContable('');
+    setItem('');
     setCantidad('');
     setUnidad('UN');
     setMonto('');
@@ -221,7 +230,7 @@ export default function NuevoGastoPage() {
   // Si se está editando una línea de la lista, el producto del editor la reemplaza en su mismo lugar (conserva su identidad:
   // al corregir una boleta, el servidor la reconoce como el mismo producto y no como uno quitado y otro nuevo).
   function lineaDelEditor(lista) {
-    const nueva = crearLinea({ productoSeleccionado: producto, cantidad, unidad, monto, motivo });
+    const nueva = crearLinea({ categoria, cuentaContable, item, cantidad, unidad, monto, motivo });
     const original = editandoId ? lista.find((l) => l.id === editandoId) : null;
     return original ? { ...nueva, id: original.id, ...(original.gastoId ? { gastoId: original.gastoId } : {}) } : nueva;
   }
@@ -232,7 +241,7 @@ export default function NuevoGastoPage() {
   }
 
   function agregarLinea() {
-    const error = validarLinea({ productoSeleccionado: producto, cantidad, monto, motivo });
+    const error = validarLinea({ categoria, cuentaContable, item, cantidad, monto, motivo });
     if (error) { setErrorGuardar(error); return; }
     setErrorGuardar('');
     const motivoSiguiente = motivo.trim();
@@ -242,15 +251,14 @@ export default function NuevoGastoPage() {
 
   // Carga una línea ya agregada en el editor para cambiarla. Sigue en la lista hasta que se actualiza.
   function editarLinea(l) {
-    if (!editorVacio({ productoTexto: inputProducto, productoSeleccionado: producto, cantidad, monto }) && !editandoId) {
+    if (!editorVacio({ categoria, cuentaContable, item, cantidad, monto }) && !editandoId) {
       setErrorGuardar('Termina de agregar (o borra) el producto que estás escribiendo antes de editar otro.');
       return;
     }
     setErrorGuardar('');
-    const enCatalogo = catalogo.find((c) => c._id === l.productoCatalogoId);
-    const p = enCatalogo || { _id: l.productoCatalogoId, item: l.productoNombre, ratio: l.categoria, cuentaContable: l.cuentaContable };
-    setProducto(p);
-    setInputProducto(p.item);
+    setCategoria(l.categoria);
+    setCuentaContable(l.cuentaContable);
+    setItem(l.productoNombre);
     setCantidad(String(l.cantidad));
     setUnidad(l.unidad);
     setMonto(String(Math.round(l.monto))); // los montos son enteros (pesos)
@@ -283,8 +291,8 @@ export default function NuevoGastoPage() {
 
     // Si hay un producto a medio escribir se avisa; si está completo, se agrega solo a la boleta.
     let todas = lineas;
-    if (!editorVacio({ productoTexto: inputProducto, productoSeleccionado: producto, cantidad, monto })) {
-      const errorLinea = validarLinea({ productoSeleccionado: producto, cantidad, monto, motivo });
+    if (!editorVacio({ categoria, cuentaContable, item, cantidad, monto })) {
+      const errorLinea = validarLinea({ categoria, cuentaContable, item, cantidad, monto, motivo });
       if (errorLinea) {
         setErrorGuardar(`Producto que estás ingresando: ${errorLinea}. Complétalo o bórralo para guardar la boleta.`);
         return;
@@ -523,37 +531,48 @@ export default function NuevoGastoPage() {
           </Box>
         )}
 
-        {estadoCatalogo === 'error' && (
+        {estadoPlan === 'error' && (
           <Alert
             severity="error"
             sx={{ mb: 2 }}
-            action={<Button color="inherit" size="small" onClick={cargarCatalogo}>Reintentar</Button>}
+            action={<Button color="inherit" size="small" onClick={cargarPlan}>Reintentar</Button>}
           >
-            No se pudo cargar el catálogo de productos. {errorCatalogo}
+            No se pudieron cargar las categorías y cuentas contables. {errorPlan}
           </Alert>
         )}
 
         <Typography variant="body2" fontWeight={600} mb={1.5}>{editandoId ? 'Editando un producto' : lineas.length > 0 ? 'Otro producto' : 'Producto'}</Typography>
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr 1fr' } }}>
-          <Autocomplete
-            options={catalogo}
-            loading={estadoCatalogo === 'cargando'}
-            value={producto}
-            onChange={(e, v) => setProducto(v)}
-            inputValue={inputProducto}
-            onInputChange={(e, v) => setInputProducto(v)}
-            getOptionLabel={(o) => o.item}
-            isOptionEqualToValue={(a, b) => a._id === b._id}
-            noOptionsText="No hay productos que coincidan. Revisa cómo está escrito."
-            loadingText="Cargando productos…"
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Producto (ítem)"
-                helperText={producto ? `${humanizar(producto.ratio)} · Cuenta: ${humanizar(producto.cuentaContable)}` : 'Escribe para buscar en el catálogo'}
-              />
-            )}
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr 1.4fr' } }}>
+          <TextField
+            label="Categoría"
+            select
+            value={categoria}
+            onChange={(e) => elegirCategoria(e.target.value)}
+            disabled={estadoPlan !== 'ok'}
+            helperText={estadoPlan === 'cargando' ? 'Cargando…' : ' '}
+          >
+            {categoriasDe(plan).map((c) => <MenuItem key={c} value={c}>{humanizar(c)}</MenuItem>)}
+          </TextField>
+          <TextField
+            label="Cuenta contable"
+            select
+            value={cuentaContable}
+            onChange={(e) => setCuentaContable(e.target.value)}
+            disabled={!categoria}
+            helperText={categoria ? ' ' : 'Primero elige la categoría'}
+          >
+            {cuentasDe(plan, categoria).map((c) => <MenuItem key={c} value={c}>{humanizar(c)}</MenuItem>)}
+          </TextField>
+          <TextField
+            label="Ítem (qué se compró o a qué corresponde)"
+            value={item}
+            onChange={(e) => setItem(e.target.value)}
+            inputProps={{ maxLength: ITEM_MAX }}
+            placeholder="Ej: Cebollín, arriendo de noviembre"
+            helperText="Escríbelo con tus palabras"
           />
+        </Box>
+        <Box sx={{ display: 'grid', gap: 2, mt: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr 1fr' } }}>
           <TextField
             label="Cantidad"
             type="number"

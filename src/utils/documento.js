@@ -4,6 +4,12 @@ import { MAX_FOTOS } from './fotos';
 
 export const MAX_PRODUCTOS = 30;
 export const FOLIO_MAX = 30;
+export const ITEM_MIN = 2; // el ítem se escribe: qué se compró o a qué corresponde
+export const ITEM_MAX = 120;
+
+// Ayudas del plan contable ([{ categoria, cuentas }])
+export const categoriasDe = (plan) => plan.map((c) => c.categoria);
+export const cuentasDe = (plan, categoria) => (plan.find((c) => c.categoria === categoria) || { cuentas: [] }).cuentas;
 
 export const UNIDADES = ['UN', 'KG', 'LT', 'GR'];
 
@@ -27,17 +33,23 @@ export function validarFolio(texto) {
 }
 
 // ¿El formulario del producto actual está sin tocar? (el motivo no cuenta: se precarga con el del producto anterior)
-export function editorVacio({ productoTexto, productoSeleccionado, cantidad, monto }) {
+export function editorVacio({ categoria, cuentaContable, item, cantidad, monto }) {
   return (
-    !productoSeleccionado &&
-    !String(productoTexto || '').trim() &&
+    !categoria &&
+    !cuentaContable &&
+    !String(item || '').trim() &&
     !String(cantidad || '').trim() &&
     !String(monto || '').trim()
   );
 }
 
-export function validarLinea({ productoSeleccionado, cantidad, monto, motivo }) {
-  if (!productoSeleccionado) return 'Selecciona un producto de la lista';
+// Categoría y cuenta se eligen de la lista (el servidor vuelve a comprobar que la cuenta sea de esa categoría); el ítem se escribe.
+export function validarLinea({ categoria, cuentaContable, item, cantidad, monto, motivo }) {
+  if (!categoria) return 'Selecciona la categoría';
+  if (!cuentaContable) return 'Selecciona la cuenta contable';
+  const texto = String(item || '').trim();
+  if (texto.length < ITEM_MIN) return 'Escribe el ítem: qué se compró o a qué corresponde';
+  if (texto.length > ITEM_MAX) return `El ítem es demasiado largo (máximo ${ITEM_MAX} caracteres)`;
   if (!cantidad || parseFloat(cantidad) <= 0) return 'Ingresa una cantidad válida';
   if (!monto || parseFloat(monto) <= 0) return 'Ingresa un monto válido';
   if (!String(motivo || '').trim()) return 'Ingresa el motivo del gasto';
@@ -45,14 +57,13 @@ export function validarLinea({ productoSeleccionado, cantidad, monto, motivo }) 
 }
 
 let contador = 0;
-export function crearLinea({ productoSeleccionado, cantidad, unidad, monto, motivo }) {
+export function crearLinea({ categoria, cuentaContable, item, cantidad, unidad, monto, motivo }) {
   contador += 1;
   return {
     id: `l${Date.now().toString(36)}${contador}`,
-    productoCatalogoId: productoSeleccionado._id,
-    productoNombre: productoSeleccionado.item,
-    categoria: productoSeleccionado.ratio,
-    cuentaContable: productoSeleccionado.cuentaContable,
+    productoNombre: String(item).trim().replace(/\s+/g, ' '),
+    categoria,
+    cuentaContable,
     cantidad: parseFloat(cantidad),
     unidad,
     monto: parseFloat(monto),
@@ -92,7 +103,9 @@ export function armarPayloadDocumento({ claveDocumento, local, folio, fecha, med
     fecha,
     medioPago,
     items: lineas.map((l) => ({
-      productoCatalogoId: l.productoCatalogoId,
+      categoria: l.categoria,
+      cuentaContable: l.cuentaContable,
+      item: l.productoNombre,
       cantidad: l.cantidad,
       unidadMedida: l.unidad,
       monto: l.monto,
@@ -113,7 +126,9 @@ export function armarPayloadCorreccion({ claveEdicion, folio, fecha, medioPago, 
     medioPago,
     items: lineas.map((l) => ({
       ...(l.gastoId ? { gastoId: l.gastoId } : {}),
-      productoCatalogoId: l.productoCatalogoId,
+      categoria: l.categoria,
+      cuentaContable: l.cuentaContable,
+      item: l.productoNombre,
       cantidad: l.cantidad,
       unidadMedida: l.unidad,
       monto: l.monto,

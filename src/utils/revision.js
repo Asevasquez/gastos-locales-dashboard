@@ -86,3 +86,12 @@ export function nombreExportacion(base, estados) {
   const elegidos = ESTADOS.filter((e) => estados.includes(e));
   return elegidos.length === ESTADOS.length ? base : `${base}-${elegidos.map((e) => SUFIJO_ESTADO[e]).join('-')}`;
 }
+
+// ---------- Modificaciones ----------
+// Un gasto se "modifica" cuando su boleta se corrige después de un rechazo, o cuando un MASTER lo edita. Aunque después se
+// apruebe, queda el rastro: cuándo se modificó, cuántas veces se rechazó y por qué la última vez. (Un producto agregado al
+// corregir también cuenta: solo trae la fecha de reenvío.)
+export const fueModificado = (g) => !!(g && (g.reenviadoEn || g.editadoEn));
+export const fechaModificacion = (g) => (g && (g.editadoEn || g.reenviadoEn)) || null;
+export const vecesRechazado = (g) => (g && g.vecesRechazado) || 0;
+export const motivoRechazoAnterior = (g) => (g && g.rechazoAnterior && g.rechazoAnterior.motivo) || '';
