@@ -9,6 +9,9 @@ import NuevoGastoPage from './pages/NuevoGastoPage';
 import CatalogoPage from './pages/CatalogoPage';
 import LocalesPage from './pages/LocalesPage';
 import UsuariosPage from './pages/UsuariosPage';
+import ConciliacionPage from './pages/ConciliacionPage';
+import ConciliacionLocalPage from './pages/ConciliacionLocalPage';
+import PendientesPresupuestoPage from './pages/PendientesPresupuestoPage';
 
 export default function App() {
   return (
@@ -38,6 +41,30 @@ export default function App() {
               element={
                 <RutaProtegida rolesPermitidos={['ADMINISTRADOR', 'MASTER']}>
                   <NuevoGastoPage />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/conciliacion"
+              element={
+                <RutaProtegida rolesPermitidos={['ANALISTA', 'GERENCIA', 'MASTER']}>
+                  <ConciliacionPage />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/conciliacion/:id"
+              element={
+                <RutaProtegida rolesPermitidos={['ANALISTA', 'GERENCIA', 'MASTER']}>
+                  <ConciliacionLocalPage />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/sin-boleta"
+              element={
+                <RutaProtegida rolesPermitidos={['ADMINISTRADOR', 'MASTER']}>
+                  <PendientesPresupuestoPage />
                 </RutaProtegida>
               }
             />

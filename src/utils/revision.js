@@ -66,6 +66,7 @@ export function coincideEstado(filtro, gasto) {
 export const MOTIVOS_RAPIDOS = [
   'Falta documento válido',
   'Montos no coinciden',
+  'No coincide con el presupuesto',
   'Fecha no coincide',
   'Faltan datos de contacto',
   'Sin foto de respaldo'

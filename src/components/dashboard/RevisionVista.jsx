@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert, Badge, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
-  IconButton, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography
+  IconButton, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography
 } from '@mui/material';
 import ReceiptIcon from '@mui/icons-material/Receipt';
 import { listarBoletas, revisarBoletas } from '../../services/revision';
 import { MOTIVOS_RAPIDOS, MOTIVO_MAX, MOTIVO_RECHAZO_MIN, armarMotivoRechazo, puedeCorregirBoleta, puedeRevisarBoleta } from '../../utils/revision';
 import { formatearFechaGasto, formatearFechaHora } from '../../utils/fechas';
+import { COLOR_RESULTADO, ETIQUETA_RESULTADO, FILTROS_CONCILIACION } from '../../utils/conciliacion';
 import { describirError } from '../../utils/errores';
 import { COLOR, COLOR_MEDIO_PAGO, ETIQUETA_MEDIO_PAGO, Cargando, Tarjeta, clp, humanizar } from './comunes';
 
@@ -131,6 +132,13 @@ function TarjetaBoleta({ boleta, modo, usuario, seleccionada, onSeleccionar, onV
             {boleta.subidoEn ? ` el ${formatearFechaHora(boleta.subidoEn)}` : ''}
           </Typography>
         </Box>
+        {boleta.conciliacion && boleta.conciliacion.estado && boleta.conciliacion.estado !== 'SIN_CRUZAR' && (
+          <Chip
+            size="small"
+            label={boleta.conciliacion.estado === 'DIFERENCIA' ? `Presupuesto: dif. ${clp(boleta.conciliacion.diferencia)}` : `Presupuesto: ${ETIQUETA_RESULTADO[boleta.conciliacion.estado]}`}
+            sx={{ bgcolor: COLOR_RESULTADO[boleta.conciliacion.estado].bg, color: COLOR_RESULTADO[boleta.conciliacion.estado].color, fontWeight: 700, fontSize: 11 }}
+          />
+        )}
         <Chip
           size="small"
           label={ETIQUETA_MEDIO_PAGO[boleta.medioPago] || boleta.medioPago}
@@ -197,6 +205,7 @@ export default function RevisionVista({ modo, usuario, locales, version = 0, onC
   const [aRechazar, setARechazar] = useState(null);
   const [errorRechazo, setErrorRechazo] = useState('');
   const [recarga, setRecarga] = useState(0);
+  const [filtroPpto, setFiltroPpto] = useState(''); // resultado del cruce con el presupuesto
 
   const cargar = useCallback(() => setRecarga((n) => n + 1), []);
 
@@ -205,11 +214,12 @@ export default function RevisionVista({ modo, usuario, locales, version = 0, onC
     setError('');
     const params = modo === 'revision' ? { estado: 'PENDIENTE', excluirPropios: 1 } : { estado: 'RECHAZADO', propios: 1 };
     if (locales) params.locales = locales;
+    if (filtroPpto) params.conciliacion = filtroPpto;
     listarBoletas(params)
       .then((d) => { if (!cancelado) { setBoletas(d); setSeleccion(new Set()); } })
       .catch((e) => { if (!cancelado) setError(describirError(e)); });
     return () => { cancelado = true; };
-  }, [modo, locales, version, recarga]);
+  }, [modo, locales, version, recarga, filtroPpto]);
 
   const revisables = useMemo(() => (boletas || []).filter((b) => puedeRevisarBoleta(usuario, b)), [boletas, usuario]);
   const total = (boletas || []).reduce((a, b) => a + b.total, 0);
@@ -300,6 +310,11 @@ export default function RevisionVista({ modo, usuario, locales, version = 0, onC
         }
       >
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{subtitulo}</Typography>
+        {modo === 'revision' && (
+          <TextField select size="small" label="Cruce con el presupuesto" value={filtroPpto} onChange={(e) => setFiltroPpto(e.target.value)} sx={{ mb: 2, minWidth: 300 }}>
+            {FILTROS_CONCILIACION.map((f) => <MenuItem key={f.valor || 'todas'} value={f.valor}>{f.etiqueta}</MenuItem>)}
+          </TextField>
+        )}
 
         {aviso && (
           <Alert severity={aviso.tipo} sx={{ mb: 2 }} onClose={() => setAviso(null)}>
