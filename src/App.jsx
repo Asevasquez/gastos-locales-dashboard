@@ -11,7 +11,6 @@ import LocalesPage from './pages/LocalesPage';
 import UsuariosPage from './pages/UsuariosPage';
 import ConciliacionPage from './pages/ConciliacionPage';
 import ConciliacionLocalPage from './pages/ConciliacionLocalPage';
-import PendientesPresupuestoPage from './pages/PendientesPresupuestoPage';
 
 export default function App() {
   return (
@@ -47,7 +46,7 @@ export default function App() {
             <Route
               path="/conciliacion"
               element={
-                <RutaProtegida rolesPermitidos={['ANALISTA', 'GERENCIA', 'MASTER']}>
+                <RutaProtegida rolesPermitidos={['ANALISTA', 'MASTER']}>
                   <ConciliacionPage />
                 </RutaProtegida>
               }
@@ -55,16 +54,8 @@ export default function App() {
             <Route
               path="/conciliacion/:id"
               element={
-                <RutaProtegida rolesPermitidos={['ANALISTA', 'GERENCIA', 'MASTER']}>
+                <RutaProtegida rolesPermitidos={['ANALISTA', 'MASTER']}>
                   <ConciliacionLocalPage />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/sin-boleta"
-              element={
-                <RutaProtegida rolesPermitidos={['ADMINISTRADOR', 'MASTER']}>
-                  <PendientesPresupuestoPage />
                 </RutaProtegida>
               }
             />

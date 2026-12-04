@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Tab, Tabs,
+  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, Menu, MenuItem, Tab, Tabs,
   Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DownloadIcon from '@mui/icons-material/Download';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { cargarPresupuesto, marcarNoAplica, obtenerLocal, quitarRelacion, relacionar, relacionarVarios } from '../services/conciliacion';
+import { borrarPresupuesto, cargarPresupuesto, marcarNoAplica, obtenerLocal, quitarRelacion, relacionar, relacionarVarios } from '../services/conciliacion';
 import { leerPresupuestoDeArchivo } from '../utils/presupuestoExcel';
 import { descargarResultado } from '../utils/exportarConciliacion';
 import { describirError } from '../utils/errores';
-import { COLOR_RESULTADO, ETIQUETA_TIPO_CRUCE, diaMes, mesActual, mesesRecientes, nombreMes } from '../utils/conciliacion';
+import { COLOR_RESULTADO, ETIQUETA_TIPO_CRUCE, diaMes, mesDelArchivo, mesPorDefecto, mesesRecientes, nombreMes } from '../utils/conciliacion';
 import { COLOR, ChipEstado, Cargando, Kpi, Tarjeta, clp } from '../components/dashboard/comunes';
 
 const linea = (l) => `${l.numeroDocumento != null ? `N° ${l.numeroDocumento}` : 'Sin N°'} · ${l.productoNombre || ''}`;
@@ -121,7 +122,7 @@ function Confirmar({ pedido, onCancelar, onConfirmar, ocupado }) {
 export default function ConciliacionLocalPage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const mes = params.get('mes') || mesActual();
+  const mes = params.get('mes') || mesPorDefecto();
   const { usuario } = useAuth();
   const navegar = useNavigate();
   const entrada = useRef(null);
@@ -137,6 +138,8 @@ export default function ConciliacionLocalPage() {
   const [menu, setMenu] = useState(null); // { ancla, fila }
   const [recarga, setRecarga] = useState(0);
   const [elegidas, setElegidas] = useState(new Set());
+  const [borrando, setBorrando] = useState(false);
+  const [decisiones, setDecisiones] = useState(false);
 
   useEffect(() => {
     let cancelado = false;
@@ -178,9 +181,13 @@ export default function ConciliacionLocalPage() {
     try {
       const filas = await leerPresupuestoDeArchivo(archivo);
       if (filas.length === 0) throw new Error('No se encontró ningún gasto en la hoja GASTOS.');
-      const r = await cargarPresupuesto({ mes, localId: id, filas, forzar: cerrado && esMaster });
-      setAviso({ tipo: 'success', texto: `Presupuesto cargado (${archivo.name}): ${r.resumen.requiereN} gastos deben estar en la web, ${r.resumen.sinBoletaN} sin boleta.` });
-      refrescar();
+      // Las fechas del archivo mandan: si es de otro mes que el elegido, se carga en el mes del archivo.
+      const mesArchivo = mesDelArchivo(filas) || mes;
+      const r = await cargarPresupuesto({ mes: mesArchivo, localId: id, filas, forzar: mesArchivo !== mes ? false : cerrado && esMaster });
+      const cambio = mesArchivo !== mes ? ` Era de ${nombreMes(mesArchivo)}, por eso se cambió el mes.` : '';
+      const sinGastos = r.resumen.requiereN === 0 ? ' No se encontró ningún gasto que deba estar en la web: revisa que sea el archivo del local correcto.' : '';
+      setAviso({ tipo: r.resumen.requiereN === 0 ? 'warning' : 'success', texto: `Presupuesto cargado (${archivo.name}): ${r.resumen.requiereN} gastos deben estar en la web, ${r.resumen.sinBoletaN} sin boleta.${cambio}${sinGastos}` });
+      if (mesArchivo !== mes) setParams({ mes: mesArchivo }); else refrescar();
     } catch (err) {
       setAviso({ tipo: 'error', texto: err.response ? describirError(err) : err.message || 'No se pudo leer el archivo.' });
     } finally {
@@ -211,6 +218,13 @@ export default function ConciliacionLocalPage() {
     });
   };
 
+  async function confirmarBorrado() {
+    setBorrando(false);
+    const r = await ejecutar(() => borrarPresupuesto({ mes, localId: id, incluirDecisiones: decisiones }), 'Se borraron los datos del presupuesto de este local. Para volver a verlo, cárgalo otra vez.');
+    if (r !== true) setAviso({ tipo: 'error', texto: r });
+    setDecisiones(false);
+  }
+
   const sugerenciasUnicas = useMemo(() => (datos && datos.sinWeb ? datos.sinWeb.filter((x) => x.sugerencias.length === 1).length : 0), [datos]);
 
   if (error) return <Alert severity="error" action={<Button color="inherit" size="small" onClick={refrescar}>Reintentar</Button>}>{error}</Alert>;
@@ -233,6 +247,11 @@ export default function ConciliacionLocalPage() {
         {!datos.sinDatos && (
           <Tooltip title="Una planilla con el folio, el correlativo, el estado y la diferencia de cada gasto, para dejarlos en el Excel (columnas M a P)">
             <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => descargarResultado(datos, mes)}>Descargar resultado</Button>
+          </Tooltip>
+        )}
+        {puedeEditar && !datos.sinDatos && (
+          <Tooltip title="Borra del servidor las filas del presupuesto cargado y el cruce de este local y mes">
+            <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} disabled={ocupado} onClick={() => setBorrando(true)}>Borrar presupuesto</Button>
           </Tooltip>
         )}
         {puedeEditar && (
@@ -471,6 +490,19 @@ export default function ConciliacionLocalPage() {
         abierto={!!dialogo} datos={datos} filasIniciales={dialogo ? dialogo.filas : []} idsIniciales={dialogo ? dialogo.ids : []}
         onCerrar={() => setDialogo(null)} onConfirmar={confirmarRelacion} ocupado={ocupado} error={errorDialogo}
       />
+      <Dialog open={borrando} onClose={() => setBorrando(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Borrar el presupuesto de este local</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
+            Se borran los datos del presupuesto de {datos.local.nombre} en {nombreMes(mes)} (gastos leídos del Excel, cruce y alertas). Los gastos de la web y tu archivo Excel no se tocan.
+          </Typography>
+          <FormControlLabel control={<Checkbox checked={decisiones} onChange={(e) => setDecisiones(e.target.checked)} />} label="También borrar mis relaciones a mano y los «no aplica» de gastos de este mes" />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBorrando(false)}>Cancelar</Button>
+          <Button color="error" variant="contained" onClick={confirmarBorrado}>Borrar</Button>
+        </DialogActions>
+      </Dialog>
       <Confirmar pedido={confirmar} ocupado={ocupado} onCancelar={() => setConfirmar(null)} onConfirmar={async () => { const a = confirmar.accion; setConfirmar(null); await a(); }} />
     </Box>
   );

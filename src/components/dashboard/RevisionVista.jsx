@@ -310,7 +310,7 @@ export default function RevisionVista({ modo, usuario, locales, version = 0, onC
         }
       >
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{subtitulo}</Typography>
-        {modo === 'revision' && (
+        {modo === 'revision' && usuario && ['ANALISTA', 'MASTER'].includes(usuario.rol) && (
           <TextField select size="small" label="Cruce con el presupuesto" value={filtroPpto} onChange={(e) => setFiltroPpto(e.target.value)} sx={{ mb: 2, minWidth: 300 }}>
             {FILTROS_CONCILIACION.map((f) => <MenuItem key={f.valor || 'todas'} value={f.valor}>{f.etiqueta}</MenuItem>)}
           </TextField>

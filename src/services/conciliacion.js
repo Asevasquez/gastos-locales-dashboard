@@ -12,9 +12,10 @@ export async function obtenerLocal(localId, mes) {
   return data;
 }
 
-// Gastos del presupuesto sin boleta, de los locales del administrador.
-export async function obtenerMisPendientes(mes) {
-  const { data } = await api.get('/conciliacion/mis-pendientes', { params: { mes } });
+// Borra los datos del presupuesto cargado (de un local, o de todos los locales del usuario si no se indica `localId`).
+// Con `incluirDecisiones` también borra las relaciones a mano y los «no aplica» de un gasto de ese mes. Los gastos de la web no se tocan.
+export async function borrarPresupuesto({ mes, localId, incluirDecisiones }) {
+  const { data } = await api.post('/conciliacion/limpiar', { mes, localId, incluirDecisiones }, { timeout: 30000 });
   return data;
 }
 

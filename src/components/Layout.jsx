@@ -6,14 +6,12 @@ import StoreIcon from '@mui/icons-material/Store';
 import GroupIcon from '@mui/icons-material/Group';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
-import AssignmentLateIcon from '@mui/icons-material/AssignmentLate';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../context/AuthContext';
 
 const itemsNav = [
   { to: '/gastos', label: 'Gastos', icono: ReceiptLongIcon, roles: null },
-  { to: '/conciliacion', label: 'Presupuesto', icono: FactCheckIcon, roles: ['ANALISTA', 'GERENCIA', 'MASTER'] },
-  { to: '/sin-boleta', label: 'Sin boleta', icono: AssignmentLateIcon, roles: ['ADMINISTRADOR', 'MASTER'] },
+  { to: '/conciliacion', label: 'Presupuesto', icono: FactCheckIcon, roles: ['ANALISTA', 'MASTER'] },
   { to: '/catalogo', label: 'Catálogo', icono: UploadFileIcon, roles: ['MASTER'] },
   { to: '/locales', label: 'Locales', icono: StoreIcon, roles: ['MASTER'] },
   { to: '/usuarios', label: 'Usuarios', icono: GroupIcon, roles: ['MASTER'] }

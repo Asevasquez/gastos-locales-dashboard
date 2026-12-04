@@ -1,20 +1,40 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Box, Button, Chip, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { obtenerResumen } from '../services/conciliacion';
+import { borrarPresupuesto, obtenerResumen } from '../services/conciliacion';
 import { describirError } from '../utils/errores';
-import { diaMes, mesActual, mesesRecientes, nombreMes } from '../utils/conciliacion';
+import { diaMes, mesPorDefecto, mesesRecientes, nombreMes } from '../utils/conciliacion';
 import { Barra, COLOR, Cargando, Kpi, Tarjeta, clp, pct } from '../components/dashboard/comunes';
 
 const fechaCorta = (iso) => (iso ? `${new Date(iso).toLocaleDateString('es-CL')} ${new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}` : '');
 
 export default function ConciliacionPage() {
   const [params, setParams] = useSearchParams();
-  const mes = params.get('mes') || mesActual();
+  const mes = params.get('mes') || mesPorDefecto();
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState('');
   const [recarga, setRecarga] = useState(0);
   const navegar = useNavigate();
+  const [borrando, setBorrando] = useState(false);
+  const [decisiones, setDecisiones] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState(null);
+
+  async function confirmarBorrado() {
+    setOcupado(true);
+    try {
+      const r = await borrarPresupuesto({ mes, incluirDecisiones: decisiones });
+      setAviso({ tipo: 'success', texto: `Se borraron los datos del presupuesto de ${r.locales} ${r.locales === 1 ? 'local' : 'locales'} (${nombreMes(mes)}).` });
+      setBorrando(false);
+      setDecisiones(false);
+      setRecarga((n) => n + 1);
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: describirError(e) });
+      setBorrando(false);
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   useEffect(() => {
     let cancelado = false;
@@ -35,13 +55,30 @@ export default function ConciliacionPage() {
         <Box>
           <Typography variant="h5" fontWeight={800}>Presupuesto vs web</Typography>
           <Typography variant="body2" color="text.secondary">
-            Cada gasto de la hoja GASTOS del presupuesto debe tener su boleta en la web. Elige un local para cargar su presupuesto y relacionar lo que falte.
+            Cada gasto de la hoja GASTOS del presupuesto debe tener su boleta en la web. Elige un local para cargar su presupuesto y relacionar lo que falte. Del Excel solo se guardan las filas de gastos (unos 40 KB por local), no el archivo.
           </Typography>
         </Box>
-        <TextField select size="small" label="Mes" value={mes} onChange={(e) => setParams({ mes: e.target.value })} sx={{ minWidth: 190 }}>
-          {meses.map((m) => <MenuItem key={m} value={m}>{nombreMes(m)}</MenuItem>)}
-        </TextField>
+        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+          {t && t.conDatos > 0 && <Button color="error" variant="outlined" onClick={() => setBorrando(true)}>Borrar presupuestos del mes</Button>}
+          <TextField select size="small" label="Mes" value={mes} onChange={(e) => setParams({ mes: e.target.value })} sx={{ minWidth: 190 }}>
+            {meses.map((m) => <MenuItem key={m} value={m}>{nombreMes(m)}</MenuItem>)}
+          </TextField>
+        </Box>
       </Box>
+      {aviso && <Alert severity={aviso.tipo} sx={{ mb: 2 }} onClose={() => setAviso(null)}>{aviso.texto}</Alert>}
+      <Dialog open={borrando} onClose={ocupado ? undefined : () => setBorrando(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Borrar los presupuestos de {nombreMes(mes)}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
+            Se borran los datos del presupuesto que cargaste en tus locales de este mes (gastos leídos del Excel, cruce y alertas). Los gastos de la web y tus archivos Excel no se tocan. Para volver a verlo, carga el presupuesto otra vez.
+          </Typography>
+          <FormControlLabel control={<Checkbox checked={decisiones} onChange={(e) => setDecisiones(e.target.checked)} />} label="También borrar mis relaciones a mano y los «no aplica» de gastos de este mes" />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBorrando(false)} disabled={ocupado}>Cancelar</Button>
+          <Button color="error" variant="contained" onClick={confirmarBorrado} disabled={ocupado}>Borrar</Button>
+        </DialogActions>
+      </Dialog>
 
       {error && <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => setRecarga((n) => n + 1)}>Reintentar</Button>}>{error}</Alert>}
       {!error && !datos && <Cargando />}
