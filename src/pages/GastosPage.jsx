@@ -5,6 +5,7 @@ import {
   Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
+import AddIcon from '@mui/icons-material/Add';
 import { listarGastos } from '../services/gastos';
 import { obtenerHistorialGastos } from '../services/historial';
 import { listarLocales } from '../services/locales';
@@ -162,11 +163,18 @@ export default function GastosPage() {
           <Typography variant="h5" fontWeight={700}>Gastos de locales</Typography>
           <Typography variant="body2" color="text.secondary">{subtitulo()}</Typography>
         </Box>
-        {!sinPeriodo && (
-          <Button variant="outlined" startIcon={<DownloadIcon />} onClick={alExportar} disabled={exportando}>
-            {exportando ? 'Exportando…' : 'Exportar Excel'}
-          </Button>
-        )}
+        <Box sx={{ display: 'flex', gap: 1.5 }}>
+          {sube && (
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => navegar('/gastos/nuevo')}>
+              Nuevo gasto
+            </Button>
+          )}
+          {!sinPeriodo && (
+            <Button variant="outlined" startIcon={<DownloadIcon />} onClick={alExportar} disabled={exportando}>
+              {exportando ? 'Exportando…' : 'Exportar Excel'}
+            </Button>
+          )}
+        </Box>
       </Box>
 
       {/* Avisos: boletas rechazadas que hay que corregir (quien sube) y boletas esperando revisión (quien revisa) */}
