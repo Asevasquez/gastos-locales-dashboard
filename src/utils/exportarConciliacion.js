@@ -1,4 +1,4 @@
-// Resultado del cruce de un local en una planilla, por si se quiere dejar en el Excel del presupuesto (columnas M a P de GASTOS:
+// Resultado del cruce de un local en una planilla, por si se quiere dejar en el Excel del presupuesto (columnas FILA a DIFERENCIA, con RATIO entre CUENTA y MONTO; las últimas, M a P de GASTOS:
 // FOLIO, CORRELATIVO, ESTADO GASTO y DIFERENCIA). Va una fila por gasto del presupuesto, con su número de fila en el Excel.
 // El navegador no escribe en el Excel del presupuesto: se descarga esto y se pega o se busca por FILA.
 const ESTADO_WEB = { APROBADO: 'APROBADO', PENDIENTE: 'PENDIENTE EN WEB', RECHAZADO: 'RECHAZADO EN WEB' };
@@ -9,12 +9,12 @@ const unicos = (xs) => [...new Set(xs.map((x) => String(x == null ? '' : x).trim
 export function filasResultado(datos) {
   const filas = [
     ...datos.relacionados.map((x) => ({
-      FILA: x.fila, FECHA: x.fecha, DETALLE: x.detalle, CUENTA: x.cuenta, MONTO: x.monto,
+      FILA: x.fila, FECHA: x.fecha, DETALLE: x.detalle, CUENTA: x.cuenta, RATIO: x.ratio || '', MONTO: x.monto,
       FOLIO: unicos(x.lineas.map((l) => l.folio)), CORRELATIVO: unicos(x.lineas.map((l) => l.numeroDocumento)),
       'ESTADO GASTO': ESTADO_WEB[x.estadoWeb] || x.estadoWeb || '', DIFERENCIA: x.diferencia
     })),
-    ...datos.sinWeb.map((x) => ({ FILA: x.fila, FECHA: x.fecha, DETALLE: x.detalle, CUENTA: x.cuenta, MONTO: x.monto, FOLIO: '', CORRELATIVO: '', 'ESTADO GASTO': 'NO ESTÁ EN LA WEB', DIFERENCIA: x.monto })),
-    ...datos.noAplica.map((x) => ({ FILA: x.fila, FECHA: x.fecha, DETALLE: x.detalle, CUENTA: x.cuenta, MONTO: x.monto, FOLIO: '', CORRELATIVO: '', 'ESTADO GASTO': 'NO APLICA', DIFERENCIA: '' }))
+    ...datos.sinWeb.map((x) => ({ FILA: x.fila, FECHA: x.fecha, DETALLE: x.detalle, CUENTA: x.cuenta, RATIO: x.ratio || '', MONTO: x.monto, FOLIO: '', CORRELATIVO: '', 'ESTADO GASTO': 'NO ESTÁ EN LA WEB', DIFERENCIA: x.monto })),
+    ...datos.noAplica.map((x) => ({ FILA: x.fila, FECHA: x.fecha, DETALLE: x.detalle, CUENTA: x.cuenta, RATIO: x.ratio || '', MONTO: x.monto, FOLIO: '', CORRELATIVO: '', 'ESTADO GASTO': 'NO APLICA', DIFERENCIA: '' }))
   ];
   return filas.sort((a, b) => a.FILA - b.FILA);
 }
