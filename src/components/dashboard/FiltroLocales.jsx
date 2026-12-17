@@ -6,6 +6,7 @@ import SelectorLocales from '../SelectorLocales';
 
 // Texto del botón: "Todos (10)", los nombres si son 1 o 2, o "3 de 10".
 export function textoFiltroLocales(locales, seleccion) {
+  if (seleccion === undefined) return 'Elegir local';
   if (!seleccion || seleccion.length === 0 || seleccion.length >= locales.length) {
     return `Locales: Todos (${locales.length})`;
   }
@@ -14,16 +15,16 @@ export function textoFiltroLocales(locales, seleccion) {
   return `Locales: ${seleccion.length} de ${locales.length}`;
 }
 
-// `seleccion`: array de ids, o null = todos los locales. El cambio se aplica una sola vez, al
+// `seleccion`: array de ids, null = todos los locales, o undefined = todavía no se elige ninguno. El cambio se aplica una sola vez, al
 // apretar "Aplicar" (así el dashboard no se recarga en cada checkbox).
 export default function FiltroLocales({ locales, seleccion, onAplicar }) {
   const [ancla, setAncla] = useState(null);
   const [borrador, setBorrador] = useState([]);
   const abierto = Boolean(ancla);
-  const filtrado = seleccion && seleccion.length > 0 && seleccion.length < locales.length;
+  const filtrado = seleccion === undefined || (seleccion && seleccion.length > 0 && seleccion.length < locales.length);
 
   function abrir(e) {
-    setBorrador(seleccion && seleccion.length ? seleccion : locales.map((l) => l._id));
+    setBorrador(seleccion === undefined ? [] : seleccion && seleccion.length ? seleccion : locales.map((l) => l._id));
     setAncla(e.currentTarget);
   }
 

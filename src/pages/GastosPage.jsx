@@ -43,7 +43,14 @@ export default function GastosPage() {
   const [mes, setMes] = useState(mesActual());
   const [diaSemana, setDiaSemana] = useState(fechaLocalISO(new Date()));
   const [locales, setLocales] = useState([]);
-  const [seleccion, setSeleccion] = useState(null); // ids de locales, o null = todos
+  // Locales elegidos: undefined = todavía no se elige (no se carga nada, para que la pantalla no parta pidiendo los gastos de todos los
+  // locales), null = todos, o un arreglo de ids. La última elección se recuerda en este navegador.
+  const [seleccion, setSeleccionEstado] = useState(undefined);
+  const claveSeleccion = `gastos.locales.${usuario?._id || usuario?.id || ''}`;
+  const setSeleccion = useCallback((valor) => {
+    setSeleccionEstado(valor);
+    try { localStorage.setItem(claveSeleccion, JSON.stringify(valor)); } catch { /* sin almacenamiento: no se recuerda */ }
+  }, [claveSeleccion]);
   const [medioPago, setMedioPago] = useState('');
 
   const [datos, setDatos] = useState(SIN_DATOS);
@@ -59,8 +66,18 @@ export default function GastosPage() {
   const [version, setVersion] = useState(0); // sube al borrar un gasto, para recalcular todo
 
   useEffect(() => {
-    listarLocales().then(setLocales).catch(() => setLocales([]));
-  }, []);
+    listarLocales().then((lista) => {
+      setLocales(lista);
+      // Un solo local: se elige solo. Si no, se recupera la última elección (solo con locales que aún existen) o se espera a que se elija.
+      if (lista.length === 1) { setSeleccionEstado(null); return; }
+      try {
+        const guardado = JSON.parse(localStorage.getItem(claveSeleccion));
+        if (guardado === null && localStorage.getItem(claveSeleccion) !== null) { setSeleccionEstado(null); return; }
+        const vigentes = Array.isArray(guardado) ? guardado.filter((id) => lista.some((l) => l._id === id)) : [];
+        if (vigentes.length > 0) setSeleccionEstado(vigentes);
+      } catch { /* sin elección guardada */ }
+    }).catch(() => setLocales([]));
+  }, [claveSeleccion]);
 
   // Contadores de las pestañas Revisión y Por corregir. Se recalculan cada vez que algo cambia (aprobar, rechazar, etc.).
   const refrescarAvisos = useCallback(() => {
@@ -84,7 +101,7 @@ export default function GastosPage() {
   }, [parametros, version]);
 
   useEffect(() => {
-    if (PROPIAS.includes(tab)) return undefined;
+    if (PROPIAS.includes(tab) || seleccion === undefined) return undefined;
     let cancelado = false;
     setCargando(true);
     setError('');
@@ -93,7 +110,7 @@ export default function GastosPage() {
       .catch((e) => { if (!cancelado) setError(e.response?.data?.error || 'No se pudieron cargar las estadísticas'); })
       .finally(() => { if (!cancelado) setCargando(false); });
     return () => { cancelado = true; };
-  }, [tab, parametros, version]);
+  }, [tab, parametros, version, seleccion]);
 
   function subtitulo() {
     if (periodo === 'semana') {
@@ -154,6 +171,8 @@ export default function GastosPage() {
 
   const sinEstadisticas = PROPIAS.includes(tab); // estas pestañas cargan sus propios datos
   const sinPeriodo = SIN_PERIODO.includes(tab);
+  // «Por corregir» son las boletas rechazadas del propio usuario: no necesita que se elija un local.
+  const sinLocal = seleccion === undefined && tab !== 'corregir';
   const datosTab = sinEstadisticas ? null : datos[tab];
 
   return (
@@ -170,7 +189,7 @@ export default function GastosPage() {
             </Button>
           )}
           {!sinPeriodo && (
-            <Button variant="outlined" startIcon={<DownloadIcon />} onClick={alExportar} disabled={exportando}>
+            <Button variant="outlined" startIcon={<DownloadIcon />} onClick={alExportar} disabled={exportando || sinLocal}>
               {exportando ? 'Exportando…' : 'Exportar Excel'}
             </Button>
           )}
@@ -247,13 +266,19 @@ export default function GastosPage() {
         )}
       </Box>
 
-      {cargando && !sinEstadisticas && <LinearProgress sx={{ mb: 2 }} />}
-      {error && !sinEstadisticas && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {sinLocal && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Elige uno o más locales en «Elegir local» para ver sus gastos. Así la pantalla carga solo lo que necesitas.
+        </Alert>
+      )}
 
-      {tab === 'resumen' && (datosTab ? <ResumenVista datos={datosTab} onVerLocales={() => setTab('locales')} /> : !error && <Cargando />)}
-      {tab === 'locales' && (datosTab ? <LocalesVista datos={datosTab} /> : !error && <Cargando />)}
-      {tab === 'control' && (datosTab ? <ControlVista datos={datosTab} onVerBoleta={abrirBoleta} /> : !error && <Cargando />)}
-      {tab === 'detalle' && (
+      {cargando && !sinEstadisticas && !sinLocal && <LinearProgress sx={{ mb: 2 }} />}
+      {error && !sinEstadisticas && !sinLocal && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+      {!sinLocal && tab === 'resumen' && (datosTab ? <ResumenVista datos={datosTab} onVerLocales={() => setTab('locales')} /> : !error && <Cargando />)}
+      {!sinLocal && tab === 'locales' && (datosTab ? <LocalesVista datos={datosTab} /> : !error && <Cargando />)}
+      {!sinLocal && tab === 'control' && (datosTab ? <ControlVista datos={datosTab} onVerBoleta={abrirBoleta} /> : !error && <Cargando />)}
+      {!sinLocal && tab === 'detalle' && (
         <DetalleVista
           parametros={parametros}
           usuario={usuario}
@@ -263,11 +288,11 @@ export default function GastosPage() {
         />
       )}
 
-      {tab === 'historial' && (
+      {!sinLocal && tab === 'historial' && (
         <HistorialVista parametros={parametros} onVerBoleta={abrirBoleta} version={version} />
       )}
 
-      {(tab === 'revision' || tab === 'corregir') && (
+      {((tab === 'revision' && !sinLocal) || tab === 'corregir') && (
         <RevisionVista
           modo={tab}
           usuario={usuario}
