@@ -43,10 +43,22 @@ export function filasResultado(datos) {
   }).sort((a, b) => a.FILA - b.FILA);
 }
 
+export const COLUMNAS_FUERA = ['FECHA', 'ITEM', 'CUENTA CONTABLE', 'MONTO', 'FOLIO', 'CORRELATIVO', 'ESTADO'];
+const ESTADO_LINEA = { APROBADO: 'APROBADO', PENDIENTE: 'PENDIENTE', RECHAZADO: 'RECHAZADO' };
+
+// Segunda hoja: lo que está en la web y no en el presupuesto («Solo en la web»).
+export function filasFueraDelPresupuesto(datos) {
+  return (datos.soloWeb || []).map((l) => ({
+    FECHA: String(l.fecha || '').slice(0, 10), ITEM: l.productoNombre || '', 'CUENTA CONTABLE': l.cuentaContable || '', MONTO: l.monto,
+    FOLIO: l.folio ? String(l.folio) : '', CORRELATIVO: l.numeroDocumento == null ? '' : l.numeroDocumento, ESTADO: ESTADO_LINEA[l.estado] || l.estado || ''
+  })).sort((a, b) => a.FECHA.localeCompare(b.FECHA));
+}
+
 export async function descargarResultado(datos, mes) {
   const XLSX = await import('xlsx');
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasResultado(datos), { header: COLUMNAS_RESULTADO }), 'Resultado');
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasFueraDelPresupuesto(datos), { header: COLUMNAS_FUERA }), 'Fuera del presupuesto');
   const nombre = String((datos.local && datos.local.nombre) || 'local').replace(/[^\p{L}\p{N} ._-]/gu, '').trim();
   XLSX.writeFile(libro, `Presupuesto vs web ${nombre} ${mes}.xlsx`);
 }
