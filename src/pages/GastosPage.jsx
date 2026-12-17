@@ -143,7 +143,7 @@ export default function GastosPage() {
         return;
       }
       const base = periodo === 'semana' ? `gastos-semana-${parametros.desde}-al-${parametros.hasta}` : `gastos-${mes}`;
-      exportarGastosExcel(gastos, nombreExportacion(base, estados));
+      exportarGastosExcel(gastos, nombreExportacion(base, estados), { incluirFueraDelPresupuesto: ['ANALISTA', 'MASTER'].includes(usuario.rol) });
       setDialogoExportar(false);
     } catch (e) {
       window.alert(e.response?.data?.error || 'No se pudo exportar');

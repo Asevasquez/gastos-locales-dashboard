@@ -9,7 +9,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { borrarPresupuesto, cargarPresupuesto, marcarNoAplica, obtenerLocal, quitarRelacion, relacionar, relacionarVarios } from '../services/conciliacion';
+import { borrarPresupuesto, cargarPresupuesto, marcarNoAplica, obtenerLocal, obtenerLocalConPlanilla, quitarRelacion, relacionar, relacionarVarios } from '../services/conciliacion';
 import { leerPresupuestoDeArchivo } from '../utils/presupuestoExcel';
 import { descargarResultado } from '../utils/exportarConciliacion';
 import { describirError } from '../utils/errores';
@@ -218,6 +218,15 @@ export default function ConciliacionLocalPage() {
     });
   };
 
+  // La planilla lleva todas las filas del Excel cargado: se piden al servidor al descargar (no viajan en cada pantalla).
+  async function descargar() {
+    try {
+      await descargarResultado(await obtenerLocalConPlanilla(id, mes), mes);
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: describirError(e) });
+    }
+  }
+
   async function confirmarBorrado() {
     setBorrando(false);
     const r = await ejecutar(() => borrarPresupuesto({ mes, localId: id, incluirDecisiones: decisiones }), 'Se borraron los datos del presupuesto de este local. Para volver a verlo, cárgalo otra vez.');
@@ -245,8 +254,8 @@ export default function ConciliacionLocalPage() {
           {meses.map((m) => <MenuItem key={m} value={m}>{nombreMes(m)}</MenuItem>)}
         </TextField>
         {!datos.sinDatos && (
-          <Tooltip title="Una planilla con el folio, el correlativo, el estado y la diferencia de cada gasto, para dejarlos en el Excel (columnas M a P)">
-            <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => descargarResultado(datos, mes)}>Descargar resultado</Button>
+          <Tooltip title="Una planilla con todos los gastos del presupuesto y su resultado (folio, correlativo, estado y diferencia), para dejarlos en el Excel">
+            <Button variant="outlined" startIcon={<DownloadIcon />} onClick={descargar}>Descargar resultado</Button>
           </Tooltip>
         )}
         {puedeEditar && !datos.sinDatos && (

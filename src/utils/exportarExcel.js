@@ -9,8 +9,7 @@ const ETIQUETA_MEDIO_PAGO = {
 };
 
 // Exporta en el formato de la planilla de referencia: ID LOCAL, NOMBRE LOCAL, FECHA, ITEM, DETALLE
-// (cantidad + unidad - motivo, ej. "5 KG - Se acabó el arroz"), MONTO, ESTATUS, ESTE MES, ITEM (= cuenta
-// contable en mayúsculas), RATIO, CUENTA CONTABLE, MES, MEDIO DE PAGO. ESTATUS/ESTE MES quedan en blanco:
+// (cantidad + unidad - motivo, ej. "5 KG - Se acabó el arroz"), MONTO, ESTATUS, ESTE MES, RATIO, CUENTA CONTABLE, MES, MEDIO DE PAGO. ESTATUS/ESTE MES quedan en blanco:
 // no hay con qué llenarlas de forma confiable desde el sistema. ID LOCAL es el "Código externo" del
 // local (se edita en la pantalla Locales); queda vacío para los locales que no tengan uno cargado.
 // FOLIO y CORRELATIVO van al final, para no mover las columnas de la planilla. FOLIO es el número impreso en la
@@ -21,10 +20,9 @@ const ETIQUETA_MEDIO_PAGO = {
 // está rechazado), quién revisó y cuándo. Después, el rastro de las modificaciones: MODIFICADO (Sí / No: si la boleta se corrigió
 // después de subirla), cuándo, cuántas veces se rechazó y el motivo del último rechazo. Así un gasto corregido y luego aprobado
 // se distingue de uno que nunca se tocó, aunque ambos digan "Aprobado" en ESTADO.
-export function exportarGastosExcel(gastos, nombreArchivo) {
-  const filas = gastos.map((g) => {
-    const fecha = new Date(g.fecha);
-    return {
+function filaGasto(g) {
+  const fecha = new Date(g.fecha);
+  return {
       'ID LOCAL': g.local?.codigoExterno || '',
       'NOMBRE LOCAL': g.local?.nombre || '',
       FECHA: formatearFechaGasto(g.fecha),
@@ -33,7 +31,6 @@ export function exportarGastosExcel(gastos, nombreArchivo) {
       MONTO: g.monto,
       ESTATUS: '',
       'ESTE MES': '',
-      ITEM_2: g.cuentaContable?.toUpperCase() || '',
       RATIO: g.categoria,
       'CUENTA CONTABLE': g.cuentaContable,
       MES: MESES_ES[fecha.getUTCMonth()],
@@ -52,19 +49,22 @@ export function exportarGastosExcel(gastos, nombreArchivo) {
       'VECES RECHAZADO': vecesRechazado(g),
       'MOTIVO RECHAZO ANTERIOR': motivoRechazoAnterior(g)
     };
-  });
+}
 
-  const hoja = XLSX.utils.json_to_sheet(filas);
-  // json_to_sheet no permite dos columnas "ITEM" con la misma clave: se renombra la segunda
-  // acá para que el encabezado final quede igual al de la planilla.
-  const rango = XLSX.utils.decode_range(hoja['!ref']);
-  for (let col = rango.s.c; col <= rango.e.c; col += 1) {
-    const celda = hoja[XLSX.utils.encode_cell({ r: 0, c: col })];
-    if (celda && celda.v === 'ITEM_2') celda.v = 'ITEM';
-  }
+// Segunda hoja (solo para quien ve el cruce con el presupuesto: analista y MASTER): los gastos de la web que no están en el presupuesto
+// del local y mes. Solo cuenta lo ya cruzado: un gasto de un local o mes cuyo presupuesto aún no se cargó no se sabe si está o no.
+const fueraDelPresupuesto = (g) => g.conciliacion && g.conciliacion.estado === 'NO_ESTA';
 
+export function exportarGastosExcel(gastos, nombreArchivo, { incluirFueraDelPresupuesto = false } = {}) {
+  const filas = gastos.map(filaGasto);
   const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(libro, hoja, 'Gastos');
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filas), 'Gastos');
+  if (incluirFueraDelPresupuesto) {
+    // con los mismos encabezados que la primera hoja, aunque no haya ninguno
+    const fuera = gastos.filter(fueraDelPresupuesto).map(filaGasto);
+    const encabezados = filas.length > 0 ? Object.keys(filas[0]) : undefined;
+    XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(fuera, { header: encabezados }), 'Fuera del presupuesto');
+  }
   XLSX.writeFile(libro, `${nombreArchivo}.xlsx`);
 }
 
