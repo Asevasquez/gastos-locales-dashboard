@@ -5,12 +5,14 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import StoreIcon from '@mui/icons-material/Store';
 import GroupIcon from '@mui/icons-material/Group';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import ImageSearchIcon from '@mui/icons-material/ImageSearch';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../context/AuthContext';
 
 const itemsNav = [
   { to: '/gastos', label: 'Gastos', icono: ReceiptLongIcon, roles: null },
+  { to: '/revisar-fotos', label: 'Revisar fotos', icono: ImageSearchIcon, roles: ['ANALISTA', 'GERENCIA', 'MASTER'] },
   { to: '/conciliacion', label: 'Presupuesto', icono: FactCheckIcon, roles: ['ANALISTA', 'MASTER'] },
   { to: '/catalogo', label: 'Catálogo', icono: UploadFileIcon, roles: ['MASTER'] },
   { to: '/locales', label: 'Locales', icono: StoreIcon, roles: ['MASTER'] },

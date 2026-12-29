@@ -9,6 +9,7 @@ import NuevoGastoPage from './pages/NuevoGastoPage';
 import CatalogoPage from './pages/CatalogoPage';
 import LocalesPage from './pages/LocalesPage';
 import UsuariosPage from './pages/UsuariosPage';
+import RevisarFotosPage from './pages/RevisarFotosPage';
 import ConciliacionPage from './pages/ConciliacionPage';
 import ConciliacionLocalPage from './pages/ConciliacionLocalPage';
 
@@ -40,6 +41,14 @@ export default function App() {
               element={
                 <RutaProtegida rolesPermitidos={['ADMINISTRADOR', 'MASTER']}>
                   <NuevoGastoPage />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/revisar-fotos"
+              element={
+                <RutaProtegida rolesPermitidos={['ANALISTA', 'GERENCIA', 'MASTER']}>
+                  <RevisarFotosPage />
                 </RutaProtegida>
               }
             />
